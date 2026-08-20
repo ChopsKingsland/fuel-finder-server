@@ -186,6 +186,11 @@ class Database:
         node_id = station_prices["node_id"]
 
         with self.conn.cursor() as cur:
+            # Prevent foreign key errors if the API returns prices for a station we don't have
+            cur.execute("SELECT 1 FROM stations WHERE node_id = %s", (node_id,))
+            if not cur.fetchone():
+                return
+
             for fuel in station_prices["fuel_prices"]:
                 fuel_type = fuel["fuel_type"]
                 price = fuel["price"]
