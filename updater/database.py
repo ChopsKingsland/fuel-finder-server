@@ -356,3 +356,12 @@ class Database:
             """, (name,))
 
         self.commit()
+
+    def clear_all_locks(self):
+        with self.conn.cursor() as cur:
+            cur.execute("""
+                UPDATE sync_lock
+                SET locked = FALSE
+            """)
+
+        self.commit()
