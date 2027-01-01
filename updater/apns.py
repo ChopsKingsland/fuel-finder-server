@@ -262,7 +262,7 @@ class APNsNotifier:
         device_token: str,
         environment: str,
         payload: dict[str, Any],
-    ) -> tuple[int, str]:
+    ) -> tuple[int, str, str | None, str | None]:
         import httpx
 
         auth_token = self._get_auth_token()
@@ -280,4 +280,9 @@ class APNsNotifier:
         }
         with httpx.Client(http2=True, timeout=10.0) as client:
             response = client.post(url, json=payload, headers=headers)
-            return response.status_code, response.text
+            return (
+                response.status_code,
+                response.text,
+                response.headers.get("apns-unique-id"),
+                response.headers.get("apns-id"),
+            )

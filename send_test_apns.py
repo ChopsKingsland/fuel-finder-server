@@ -48,8 +48,12 @@ def main() -> int:
                 tank_litres=50.0,
             )
         )
-        status, detail = notifier.send_single_notification(args.token, args.env, payload)
+        status, detail, unique_id, apns_id = notifier.send_single_notification(args.token, args.env, payload)
         print(f"Token {args.token[:8]}... ({args.env}): HTTP {status} {detail}".strip())
+        if unique_id:
+            print(f"  apns-unique-id: {unique_id}")
+        if apns_id:
+            print(f"  apns-id: {apns_id}")
         return 0 if status == 200 else 1
 
     db = Database()
@@ -98,8 +102,14 @@ def main() -> int:
                 tank_litres=float(tank_litres or 50.0),
             )
         )
-        status, detail = notifier.send_single_notification(token, environment or "production", payload)
+        status, detail, unique_id, apns_id = notifier.send_single_notification(
+            token, environment or "production", payload
+        )
         print(f"Token {token[:8]}... ({environment}): HTTP {status} {detail}".strip())
+        if unique_id:
+            print(f"  apns-unique-id: {unique_id}")
+        if apns_id:
+            print(f"  apns-id: {apns_id}")
         if status != 200:
             failures += 1
 
