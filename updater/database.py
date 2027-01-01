@@ -17,6 +17,36 @@ class Database:
             password=os.getenv("POSTGRES_PASSWORD")
         )
         self.conn.autocommit = False
+        self.ensure_notification_tables()
+
+    def ensure_notification_tables(self):
+        with self.conn.cursor() as cur:
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS device_registrations (
+                    device_token TEXT PRIMARY KEY,
+                    environment TEXT NOT NULL DEFAULT 'production',
+                    notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+                    trigger_mode TEXT NOT NULL DEFAULT 'drops_only',
+                    fuel_scope TEXT NOT NULL DEFAULT 'default_fuel',
+                    default_fuel TEXT NOT NULL DEFAULT 'E10',
+                    tank_litres DOUBLE PRECISION NOT NULL DEFAULT 50.0,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+
+                CREATE TABLE IF NOT EXISTS watched_stations (
+                    device_token TEXT NOT NULL
+                        REFERENCES device_registrations(device_token)
+                        ON DELETE CASCADE,
+                    node_id TEXT NOT NULL
+                        REFERENCES stations(node_id)
+                        ON DELETE CASCADE,
+                    PRIMARY KEY (device_token, node_id)
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_watched_stations_node_id
+                ON watched_stations (node_id);
+            """)
+        self.commit()
 
     def commit(self):
         self.conn.commit()
@@ -184,12 +214,13 @@ class Database:
     
     def upsert_prices(self, station_prices):
         node_id = station_prices["node_id"]
+        changed_records = []
 
         with self.conn.cursor() as cur:
             # Prevent foreign key errors if the API returns prices for a station we don't have
             cur.execute("SELECT 1 FROM stations WHERE node_id = %s", (node_id,))
             if not cur.fetchone():
-                return
+                return changed_records
 
             for fuel in station_prices["fuel_prices"]:
                 fuel_type = fuel["fuel_type"]
@@ -224,6 +255,14 @@ class Database:
 
                 # only write history if price changed
                 if old_price is None or float(old_price) != price:
+
+                    if old_price is not None and abs(price - float(old_price)) >= 0.05:
+                        changed_records.append({
+                            "node_id": node_id,
+                            "fuel_type": fuel_type,
+                            "old_price": float(old_price),
+                            "new_price": price,
+                        })
 
                     cur.execute("""
                         INSERT INTO price_history
@@ -275,6 +314,56 @@ class Database:
                         node_id,
                         fuel_type
                     ))
+
+        return changed_records
+
+    def get_watched_devices_for_nodes(self, node_ids):
+        if not node_ids:
+            return []
+
+        with self.conn.cursor() as cur:
+            cur.execute("""
+                SELECT
+                    w.device_token,
+                    w.node_id,
+                    d.environment,
+                    d.notifications_enabled,
+                    d.trigger_mode,
+                    d.fuel_scope,
+                    d.default_fuel,
+                    d.tank_litres,
+                    s.brand_name,
+                    s.trading_name
+                FROM watched_stations w
+                JOIN device_registrations d ON d.device_token = w.device_token
+                JOIN stations s ON s.node_id = w.node_id
+                WHERE w.node_id = ANY(%s)
+                AND d.notifications_enabled = TRUE
+            """, (node_ids,))
+            rows = cur.fetchall()
+
+        return [
+            {
+                "device_token": row[0],
+                "node_id": row[1],
+                "environment": row[2],
+                "notifications_enabled": row[3],
+                "trigger_mode": row[4],
+                "fuel_scope": row[5],
+                "default_fuel": row[6],
+                "tank_litres": row[7],
+                "brand_name": row[8],
+                "trading_name": row[9],
+            }
+            for row in rows
+        ]
+
+    def delete_device_token(self, device_token):
+        with self.conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM device_registrations WHERE device_token = %s",
+                (device_token,),
+            )
     
     def get_sync_time(self, sync_name):
         with self.conn.cursor() as cur:

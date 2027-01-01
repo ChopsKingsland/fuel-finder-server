@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from updater.apns import APNsNotifier
 
 
 class SyncManager:
@@ -96,8 +97,20 @@ class SyncManager:
 
         print(f"Updating prices for {len(prices)} stations")
 
+        all_changes = []
         for station_prices in prices:
-            self.db.upsert_prices(station_prices)
+            changes = self.db.upsert_prices(station_prices)
+            if changes:
+                all_changes.extend(changes)
 
         self.db.commit()
         self.db.update_sync_time("price_sync")
+
+        if all_changes:
+            try:
+                notifier = APNsNotifier.from_env()
+                if notifier is not None:
+                    sent = notifier.send_price_change_alerts(self.db, all_changes)
+                    print(f"Sent {sent} APNs price alert(s)")
+            except Exception as exc:
+                print(f"APNs notification dispatch skipped/failed: {exc}")

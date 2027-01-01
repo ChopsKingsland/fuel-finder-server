@@ -145,3 +145,29 @@ CREATE TABLE sync_lock (
     locked BOOLEAN NOT NULL DEFAULT FALSE,
     locked_at TIMESTAMPTZ
 );
+
+-- optional APNs device push registrations
+
+CREATE TABLE device_registrations (
+    device_token TEXT PRIMARY KEY,
+    environment TEXT NOT NULL DEFAULT 'production',
+    notifications_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    trigger_mode TEXT NOT NULL DEFAULT 'drops_only',
+    fuel_scope TEXT NOT NULL DEFAULT 'default_fuel',
+    default_fuel TEXT NOT NULL DEFAULT 'E10',
+    tank_litres DOUBLE PRECISION NOT NULL DEFAULT 50.0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE watched_stations (
+    device_token TEXT NOT NULL
+        REFERENCES device_registrations(device_token)
+        ON DELETE CASCADE,
+    node_id TEXT NOT NULL
+        REFERENCES stations(node_id)
+        ON DELETE CASCADE,
+    PRIMARY KEY (device_token, node_id)
+);
+
+CREATE INDEX idx_watched_stations_node_id
+ON watched_stations (node_id);

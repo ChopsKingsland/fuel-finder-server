@@ -158,12 +158,19 @@ celerybeat.pid
 
 # Environments
 .env
+.env.*
+!.env.example
 .venv
 env/
 venv/
 ENV/
 env.bak/
 venv.bak/
+
+# Secrets & APNs keys
+*.p8
+*.pem
+secrets/
 
 # Spyder project settings
 .spyderproject

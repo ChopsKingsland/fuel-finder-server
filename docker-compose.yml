@@ -43,6 +43,9 @@ services:
     environment:
       - POSTGRES_HOST=postgres
       - PYTHONUNBUFFERED=1
+    # Optional: mount a local ./secrets directory containing your APNs .p8 key
+    # volumes:
+    #   - ./secrets:/app/secrets:ro
     depends_on:
       postgres:
         condition: service_healthy
