@@ -7,8 +7,8 @@ from updater.database import Database
 
 def mark_as_test(payload: dict) -> dict:
     alert = payload["aps"]["alert"]
-    alert["title"] = f"[Test] {alert['title']}"
-    alert["body"] = f"This is a test notification. {alert['body']}"
+    alert["title"] = f"[APNs Test] {alert['title']}"
+    alert["body"] = f"This is a server APNs test notification. {alert['body']}"
     return payload
 
 
