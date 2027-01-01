@@ -256,3 +256,28 @@ class APNsNotifier:
             db.commit()
 
         return sent_count
+
+    def send_single_notification(
+        self,
+        device_token: str,
+        environment: str,
+        payload: dict[str, Any],
+    ) -> tuple[int, str]:
+        import httpx
+
+        auth_token = self._get_auth_token()
+        host = (
+            "api.sandbox.push.apple.com"
+            if environment == "sandbox"
+            else "api.push.apple.com"
+        )
+        url = f"https://{host}/3/device/{device_token}"
+        headers = {
+            "authorization": f"bearer {auth_token}",
+            "apns-topic": self.bundle_id,
+            "apns-push-type": "alert",
+            "apns-priority": "10",
+        }
+        with httpx.Client(http2=True, timeout=10.0) as client:
+            response = client.post(url, json=payload, headers=headers)
+            return response.status_code, response.text
